@@ -20,12 +20,18 @@
 
   // ───────────── Lưu trữ ─────────────
   function freshState() {
-    return { units: {}, cards: {}, xp: {}, streak: { last: null, count: 0 }, goal: 20, newToday: { day: null, n: 0 }, sfx: true };
+    return { units: {}, cards: {}, xp: {}, streak: { last: null, count: 0 }, goal: 20, newToday: { day: null, n: 0 }, sfx: true, profile: { name: "", level: "", examDate: "" }, settingsAt: 0 };
   }
   let S;
   try { S = Object.assign(freshState(), JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); }
   catch (e) { S = freshState(); }
-  function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* chế độ riêng tư */ } }
+  S.profile = Object.assign({ name: "", level: "", examDate: "" }, S.profile);
+  const Cloud = window.HDCloud || { enabled: false, schedule() {}, onChange() {}, init() {} };
+  function save(fromCloud) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) { /* chế độ riêng tư */ }
+    if (!fromCloud) Cloud.schedule();
+  }
+  const touchSettings = () => { S.settingsAt = Date.now(); };
   const U = (id) => (S.units[id] = S.units[id] || { vocab: false, grammar: false, practice: false, best: 0, passed: false });
 
   function addXP(n) {
@@ -61,6 +67,7 @@
       c.ease = Math.max(1.3, c.ease - 0.2);
     }
     c.due = today() + c.ivl;
+    c.t = Date.now();
     save();
   }
   const dueKeys = () => Object.keys(S.cards).filter((k) => S.cards[k].due <= today());
@@ -211,7 +218,20 @@
     const b = $("#tb-due");
     b.textContent = due;
     b.hidden = due === 0;
+    const acc = $("#tb-acc");
+    const u = Cloud.user;
+    const who = S.profile.name || (u && u.email) || "";
+    acc.textContent = u ? (who.trim()[0] || "✓").toUpperCase() : "👤";
+    acc.classList.toggle("in", !!u);
+    acc.dataset.sync = u ? Cloud.status : "";
+    acc.title = u ? `Đã đăng nhập: ${u.email || who}${Cloud.status === "synced" ? " · đã đồng bộ" : Cloud.status === "syncing" ? " · đang đồng bộ…" : Cloud.status === "error" || Cloud.status === "offline" ? " · chưa đồng bộ được" : ""}`
+      : Cloud.enabled ? "Đăng nhập để lưu tiến độ và học trên nhiều máy" : "Hồ sơ học tập";
   }
+  const examDays = () => {
+    const d = S.profile.examDate;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return null;
+    return dayNum(new Date(d + "T00:00:00")) - today();
+  };
   function setActiveNav(name) {
     document.querySelectorAll(".appnav a").forEach((a) => a.classList.toggle("active", a.dataset.nav === name));
   }
@@ -256,7 +276,14 @@
     const levels = C.levels.filter((l) => !l.ready).map((l) =>
       `<div class="unit locked soon"><span class="u-icon lv-ic">${l.id}</span><span class="u-body"><span class="u-title">${l.id} · ${l.name}</span><span class="u-goal">Đang soạn. Hoàn thành A1 trước nhé.</span></span><span class="badge lock">Sắp có</span></div>`).join("");
 
+    const p = S.profile;
+    const ed = examDays();
+    const goalTxt = p.level ? `Mục tiêu: <b>${esc(p.level)}</b>${ed !== null && ed >= 0 ? ` · ${ed === 0 ? "thi hôm nay, chúc bạn may mắn!" : `còn <b>${ed}</b> ngày đến ngày thi`}` : ""}` : "";
+    const hello = p.name || p.level
+      ? `<p class="hello">${p.name ? `Chào ${esc(p.name)}! ` : ""}${goalTxt ? `<span class="muted">${goalTxt}</span>` : ""} <a href="#/account" class="muted small">Sửa</a></p>`
+      : `<p class="hello"><a href="#/account">🎯 Đặt mục tiêu của bạn</a> <span class="muted small">(trình độ muốn đạt, ngày thi${Cloud.enabled ? ", đăng nhập để học trên nhiều máy" : ""})</span></p>`;
     view.innerHTML = `
+      ${hello}
       ${hero}
       ${gentle}
       <div class="stats-row">
@@ -646,10 +673,10 @@
         <div class="goal-opts">${[[10, "Nhẹ nhàng", "~5 phút"], [20, "Vừa phải", "~10 phút"], [30, "Chăm chỉ", "~15 phút"], [50, "Tăng tốc", "~25 phút"]].map(([g, n, t]) => `<button class="goal ${S.goal === g ? "on" : ""}" data-g="${g}"><b>${n}</b><span>${g} điểm · ${t}</span></button>`).join("")}</div>
         <p class="muted small">Mỗi câu đúng được 1 điểm, qua một bài kiểm tra được thêm 10 điểm.</p></div>
       <div class="panel"><h3>Dữ liệu học</h3>
-        <p class="muted small">Tiến độ được lưu ngay trên trình duyệt này, không cần tài khoản. Muốn chuyển sang máy khác, hãy xuất file rồi nhập ở máy kia.</p>
+        <p class="muted small">${Cloud.user ? "Tiến độ được lưu trên trình duyệt này và tự đồng bộ với tài khoản của bạn." : `Tiến độ được lưu ngay trên trình duyệt này, không cần tài khoản. Muốn chuyển sang máy khác, ${Cloud.enabled ? `hãy <a href="#/account">đăng nhập</a> hoặc ` : ""}xuất file rồi nhập ở máy kia.`}</p>
         <div class="r-actions left"><button class="btn btn-ghost btn-sm" id="exp">⬇️ Xuất tiến độ</button><label class="btn btn-ghost btn-sm">⬆️ Nhập tiến độ<input type="file" id="imp" accept="application/json" hidden></label><button class="btn btn-ghost btn-sm danger" id="reset">Xóa hết, học lại từ đầu</button></div>
         <p class="small" id="dmsg" role="status"></p></div>`;
-    view.querySelectorAll(".goal").forEach((b) => (b.onclick = () => { S.goal = +b.dataset.g; save(); renderTopbar(); viewStats(); }));
+    view.querySelectorAll(".goal").forEach((b) => (b.onclick = () => { S.goal = +b.dataset.g; touchSettings(); save(); renderTopbar(); viewStats(); }));
     $("#exp").onclick = () => {
       const blob = new Blob([JSON.stringify(S)], { type: "application/json" });
       const a = document.createElement("a");
@@ -658,13 +685,106 @@
     };
     $("#imp").onchange = (e) => {
       const f = e.target.files[0]; if (!f) return;
-      f.text().then((t) => { const d = JSON.parse(t); if (!d.cards || !d.units) throw 0; S = Object.assign(freshState(), d); save(); renderTopbar(); viewStats(); $("#dmsg").textContent = "Đã nhập tiến độ ✓"; })
+      f.text().then((t) => { const d = JSON.parse(t); if (!d.cards || !d.units) throw 0; S = Object.assign(freshState(), d); S.profile = Object.assign(freshState().profile, S.profile); save(); renderTopbar(); viewStats(); $("#dmsg").textContent = "Đã nhập tiến độ ✓"; })
         .catch(() => { $("#dmsg").textContent = "File không hợp lệ."; });
     };
     let armed = false;
     $("#reset").onclick = (e) => {
       if (!armed) { armed = true; e.target.textContent = "Bấm lần nữa để xác nhận xóa"; return; }
-      S = freshState(); save(); renderTopbar(); go("#/");
+      S = freshState();
+      if (Cloud.user) { save(true); Cloud.replaceRemote(); } else save();
+      renderTopbar(); go("#/");
+    };
+  }
+
+  // ───────────── Tài khoản & hồ sơ học tập ─────────────
+  const LEVELS = [["A1", "A1 · Khởi đầu"], ["A2", "A2 · Sơ cấp"], ["B1", "B1 · Trung cấp (thường cần cho định cư, làm việc)"], ["B2", "B2 · Trung cao (thường cần cho du học)"]];
+  function syncText() {
+    const st = Cloud.status;
+    const when = Cloud.lastSync ? Cloud.lastSync.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "";
+    return st === "syncing" ? "⏳ Đang đồng bộ…" : st === "synced" ? `✅ Đã đồng bộ${when ? ` lúc ${when}` : ""}` : st === "offline" ? "📴 Đang ngoại tuyến. Tiến độ vẫn lưu trên máy và sẽ đồng bộ khi có mạng." : st === "error" ? `⚠️ Chưa đồng bộ được: ${esc(Cloud.lastError)}` : "";
+  }
+  let accShown = ""; // trạng thái đăng nhập lúc vẽ trang tài khoản
+  function accountBox() {
+    if (!Cloud.enabled) return "";
+    const st = Cloud.status;
+    const u = Cloud.user;
+    if (st === "loading") return `<div class="panel"><h3>Tài khoản</h3><p class="muted">Đang tải…</p></div>`;
+    if (!u) {
+      return `<div class="panel acc-panel"><h3>Đăng nhập (không bắt buộc)</h3>
+        <ul class="acc-why"><li>☁️ Tiến độ được lưu trên tài khoản, không lo mất khi xóa dữ liệu trình duyệt</li><li>💻📱 Học trên máy tính rồi học tiếp trên điện thoại</li><li>🎯 Mục tiêu và hồ sơ học tập đi theo bạn</li></ul>
+        ${st === "error" ? `<p class="small danger">${esc(Cloud.lastError)}</p>` : ""}
+        ${Cloud.google ? `<button class="btn acc-google" id="acc-google" type="button"><span class="g">G</span> Tiếp tục với Google</button><p class="acc-or"><span>hoặc dùng email</span></p>` : ""}
+        <form id="acc-form" class="acc-form" novalidate>
+          <label>Email<input type="email" id="acc-email" autocomplete="email" required placeholder="ban@email.com"></label>
+          <label>Mật khẩu<input type="password" id="acc-pw" autocomplete="current-password" required minlength="6" placeholder="Ít nhất 6 ký tự"></label>
+          <div class="r-actions left"><button class="btn btn-sm" type="submit" data-act="in">Đăng nhập</button><button class="btn btn-ghost btn-sm" type="submit" data-act="up">Tạo tài khoản mới</button></div>
+        </form>
+        <p class="small" id="acc-msg" role="status"></p>
+        <p class="muted small">Tiến độ đang có trên máy này sẽ được gộp vào tài khoản, không mất gì. Không đăng nhập vẫn học đầy đủ như bình thường. App hoàn toàn miễn phí, không quảng cáo.</p></div>`;
+    }
+    return `<div class="panel acc-panel"><h3>Tài khoản</h3>
+      <p>Đã đăng nhập: <b>${esc(u.email || "")}</b></p>
+      <p class="small" id="acc-st">${syncText()}</p>
+      <div class="r-actions left"><button class="btn btn-ghost btn-sm" id="acc-sync" type="button">🔄 Đồng bộ ngay</button><button class="btn btn-ghost btn-sm" id="acc-out" type="button">Đăng xuất</button><button class="btn btn-ghost btn-sm danger" id="acc-del" type="button">Xóa tài khoản</button></div>
+      <p class="small" id="acc-msg" role="status"></p>
+      <p class="muted small">Đăng xuất sẽ xóa tiến độ khỏi trình duyệt này (vẫn còn nguyên trên tài khoản), tiện khi dùng máy chung.</p></div>`;
+  }
+  const accKey = () => `${Cloud.status === "loading" ? "loading" : ""}|${(Cloud.user && Cloud.user.id) || ""}`;
+  function viewAccount() {
+    setActiveNav("account");
+    accShown = accKey();
+    const p = S.profile;
+    const minDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    view.innerHTML = `
+      <h1>${Cloud.enabled ? "Tài khoản & hồ sơ" : "Hồ sơ học tập"}</h1>
+      ${accountBox()}
+      <div class="panel"><h3>Hồ sơ học tập</h3>
+        <form id="pf" class="acc-form">
+          <label>Tên gọi<input id="pf-name" maxlength="40" value="${esc(p.name)}" placeholder="Ví dụ: Lan" autocomplete="nickname"></label>
+          <label>Trình độ muốn đạt<select id="pf-level"><option value="">Chưa chọn</option>${LEVELS.map(([v, t]) => `<option value="${v}" ${p.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+          <label>Ngày thi dự kiến (nếu có)<input type="date" id="pf-date" min="${minDate}" value="${esc(p.examDate)}"></label>
+          <div class="r-actions left"><button class="btn btn-sm" type="submit">Lưu hồ sơ</button><a class="btn btn-ghost btn-sm" href="#/stats">Đổi mục tiêu mỗi ngày (${S.goal} điểm)</a></div>
+          <p class="small" id="pf-msg" role="status"></p>
+        </form></div>`;
+    $("#pf").onsubmit = (e) => {
+      e.preventDefault();
+      S.profile = { name: $("#pf-name").value.trim().slice(0, 40), level: $("#pf-level").value, examDate: $("#pf-date").value };
+      touchSettings(); save(); renderTopbar();
+      $("#pf-msg").textContent = "Đã lưu ✓";
+    };
+    const msg = (t, bad) => { const m = $("#acc-msg"); if (m) { m.textContent = t; m.classList.toggle("danger", !!bad); } };
+    const busy = (on) => view.querySelectorAll(".acc-panel button").forEach((b) => (b.disabled = on));
+    const g = $("#acc-google");
+    if (g) g.onclick = () => { busy(true); msg("Đang chuyển sang Google…"); Cloud.signInGoogle().catch((e) => { busy(false); msg(e.message, true); }); };
+    const f = $("#acc-form");
+    if (f) f.onsubmit = async (e) => {
+      e.preventDefault();
+      const up = e.submitter && e.submitter.dataset.act === "up";
+      const email = $("#acc-email").value.trim(), pw = $("#acc-pw").value;
+      if (!/^\S+@\S+\.\S+$/.test(email)) return msg("Email không hợp lệ.", true);
+      if (pw.length < 6) return msg("Mật khẩu cần ít nhất 6 ký tự.", true);
+      busy(true); msg(up ? "Đang tạo tài khoản…" : "Đang đăng nhập…");
+      try {
+        if (up) { const r = await Cloud.signUpEmail(email, pw); if (r.needsConfirm) { busy(false); msg(`Đã gửi thư xác nhận tới ${email}. Mở thư, bấm liên kết rồi quay lại đây đăng nhập.`); } }
+        else await Cloud.signInEmail(email, pw);
+      } catch (err) { busy(false); msg(err.message, true); }
+    };
+    const sy = $("#acc-sync");
+    if (sy) sy.onclick = () => Cloud.syncNow();
+    const out = $("#acc-out");
+    if (out) out.onclick = async () => {
+      busy(true); msg("Đang lưu tiến độ lên tài khoản rồi đăng xuất…");
+      try { await Cloud.signOut(); S = freshState(); save(true); renderTopbar(); toast("Đã đăng xuất. Tiến độ vẫn được lưu trên tài khoản."); viewAccount(); }
+      catch (err) { busy(false); msg(err.message, true); }
+    };
+    let armed = false;
+    const del = $("#acc-del");
+    if (del) del.onclick = async () => {
+      if (!armed) { armed = true; del.textContent = "Bấm lần nữa: xóa vĩnh viễn tài khoản và tiến độ"; return; }
+      busy(true); msg("Đang xóa tài khoản…");
+      try { await Cloud.deleteAccount(); S = freshState(); save(true); renderTopbar(); toast("Đã xóa tài khoản và toàn bộ tiến độ."); go("#/"); }
+      catch (err) { busy(false); msg(err.message, true); }
     };
   }
 
@@ -691,10 +811,32 @@
     }
     if (parts[0] === "review") return viewReview();
     if (parts[0] === "stats") return viewStats();
+    if (parts[0] === "account") return viewAccount();
     viewHome();
   }
   window.addEventListener("hashchange", route);
-  $("#tb-sfx").onclick = () => { S.sfx = !S.sfx; save(); renderTopbar(); if (S.sfx) sfx("right"); toast(S.sfx ? "🔔 Đã bật âm báo đúng/sai" : "🔕 Đã tắt âm báo đúng/sai"); };
+  $("#tb-sfx").onclick = () => { S.sfx = !S.sfx; touchSettings(); save(); renderTopbar(); if (S.sfx) sfx("right"); toast(S.sfx ? "🔔 Đã bật âm báo đúng/sai" : "🔕 Đã tắt âm báo đúng/sai"); };
   renderTopbar();
   route();
+
+  // Đồng bộ tài khoản (nếu đã cấu hình app/config.js)
+  const SAFE_VIEWS = /^#?\/?(|stats|account|unit\/[^/]+)$/; // không vẽ lại khi đang học/làm bài
+  Cloud.onChange(() => {
+    renderTopbar();
+    if (/^#\/account/.test(location.hash)) {
+      // Chỉ cập nhật dòng trạng thái nếu vẫn cùng người dùng, để không xóa chữ đang gõ.
+      const st = $("#acc-st");
+      if (st && accShown === accKey()) st.innerHTML = syncText(); else viewAccount();
+    }
+  });
+  Cloud.init({
+    getState: () => JSON.parse(JSON.stringify(S)),
+    replaceState(next) {
+      S = Object.assign(freshState(), next);
+      S.profile = Object.assign(freshState().profile, S.profile);
+      save(true);
+      renderTopbar();
+      if (SAFE_VIEWS.test(location.hash) && !/^#\/account/.test(location.hash)) route();
+    },
+  });
 })();

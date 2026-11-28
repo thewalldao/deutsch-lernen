@@ -18,6 +18,10 @@ Giai đoạn hiện tại: **bản học thử A1** (5 bài đầu) + landing pa
 - `app/a1.js`: **nội dung bài học A1** (từ vựng, ngữ pháp, bài tập). Thêm bài mới = thêm một phần tử vào `units`.
 - `app/app.js`: logic app (định tuyến bằng hash, lặp lại ngắt quãng SM-2 rút gọn, lưu tiến độ trong localStorage)
 - `app/app.css`: giao diện app
+- `app/config.js`: khóa Supabase cho đăng nhập (để trống = chỉ chế độ khách)
+- `app/cloud.js`: đăng nhập (email, Google) và đồng bộ tiến độ giữa các máy, gộp tiến độ khi đăng nhập
+- `supabase/schema.sql`: bảng lưu tiến độ + phân quyền, chạy một lần trong Supabase
+- `docs/dang-nhap.md`: **hướng dẫn bật đăng nhập** (tạo dự án Supabase miễn phí)
 
 ## Cách học trong app
 
@@ -52,4 +56,5 @@ Bật GitHub Pages: Settings → Pages → Source: `Deploy from a branch` → `m
 - [x] 5 bài A1 đầu tiên
 - [ ] Các bài A1 còn lại (giờ giấc, mua sắm, nhà ở, Akkusativ, động từ tách…)
 - [ ] Luyện nghe/đọc theo dạng đề Goethe A1, thi thử
-- [ ] Đồng bộ tiến độ giữa các máy (tùy chọn, serverless)
+- [x] Đăng nhập (email, Google) và đồng bộ tiến độ giữa các máy, hồ sơ học tập (tên, trình độ muốn đạt, ngày thi)
+- [ ] Gửi email riêng (SMTP) để có “quên mật khẩu” và xác nhận email
