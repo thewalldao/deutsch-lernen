@@ -20,7 +20,7 @@
 
   // ───────────── Lưu trữ ─────────────
   function freshState() {
-    return { units: {}, cards: {}, xp: {}, streak: { last: null, count: 0 }, goal: 20, newToday: { day: null, n: 0 } };
+    return { units: {}, cards: {}, xp: {}, streak: { last: null, count: 0 }, goal: 20, newToday: { day: null, n: 0 }, sfx: true };
   }
   let S;
   try { S = Object.assign(freshState(), JSON.parse(localStorage.getItem(STORE_KEY) || "{}")); }
@@ -138,6 +138,40 @@
       synthSay(t, slow, fromUser);
     });
   }
+  // ───────────── Âm hiệu ứng đúng/sai (tạo bằng Web Audio, không cần file) ─────────────
+  let actx = null;
+  function tone(freq, start, dur, type, vol, slideTo) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, start);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, start + dur);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(vol, start + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(start); o.stop(start + dur + 0.05);
+  }
+  function sfx(kind) {
+    if (!S.sfx) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      actx = actx || new AC();
+      if (actx.state === "suspended") actx.resume();
+      const t = actx.currentTime + 0.01;
+      if (kind === "right") { // "ting-ting" đi lên, vui tai
+        tone(880, t, 0.16, "sine", 0.22);
+        tone(1318.5, t + 0.1, 0.28, "sine", 0.2);
+      } else if (kind === "wrong") { // tiếng trầm, ngắn, không chói
+        tone(196, t, 0.22, "triangle", 0.25, 150);
+        tone(147, t + 0.13, 0.28, "triangle", 0.22, 110);
+      } else if (kind === "win") { // qua bài: đô-mi-son-đô
+        [523.3, 659.3, 784, 1046.5].forEach((f, k) => tone(f, t + k * 0.11, k === 3 ? 0.5 : 0.18, "sine", 0.2));
+      }
+    } catch (e) { /* trình duyệt không hỗ trợ: bỏ qua */ }
+  }
+  const SFX_DELAY = 450; // đợi tiếng "ting" xong rồi mới đọc câu tiếng Đức
+
   const speakBtn = (text, cls = "") => `<button class="say ${cls}" type="button" data-say="${esc(text)}" aria-label="Nghe phát âm">🔊</button>`;
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-say]");
@@ -164,6 +198,10 @@
   const view = $("#view");
   function renderTopbar() {
     const due = dueKeys().length;
+    const sb = $("#tb-sfx");
+    sb.textContent = S.sfx ? "🔔" : "🔕";
+    sb.title = S.sfx ? "Âm báo đúng/sai: đang bật (bấm để tắt)" : "Âm báo đúng/sai: đang tắt (bấm để bật)";
+    sb.setAttribute("aria-pressed", String(!!S.sfx));
     $("#tb-streak").textContent = `🔥 ${streakNow()}`;
     $("#tb-streak").title = `Chuỗi ${streakNow()} ngày học liên tiếp`;
     const pct = Math.min(100, Math.round((xpToday() / S.goal) * 100));
@@ -474,7 +512,8 @@
       $("#nextq").onclick = next;
       $("#nextq").focus({ preventScroll: true });
       fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      if (ok && q.sayAfter) say(q.sayAfter);
+      sfx(ok ? "right" : "wrong");
+      if (ok && q.sayAfter) { const my = idx; setTimeout(() => { if (my === idx && view.contains(fb)) say(q.sayAfter); }, S.sfx ? SFX_DELAY : 0); }
     }
     function next() { idx++; show(); }
     function finish() { stopQuizKeys(); onFinish({ correct, total: firstTotal, wrongList }); }
@@ -534,6 +573,7 @@
         const i = unitIndex(u.id);
         const nextU = UNITS[i + 1];
         const review = wrongList.length ? `<details class="wordlist"><summary>Xem lại ${wrongList.length} câu sai</summary><ul>${wrongList.map((q) => `<li><span>${q.prompt.replace(/<br>/g, " ")}</span><b>${esc(q.kind === "choice" ? q.opts[q.answer] : q.kind === "type" ? q.answers[0] : q.answer)}</b></li>`).join("")}</ul></details>` : "";
+        if (pass) sfx("win");
         resultScreen({
           emoji: pass ? "🏆" : "🌱",
           title: pass ? "Bestanden! Bạn đã qua bài" : pct >= 50 ? "Gần được rồi!" : "Cần ôn thêm một chút",
@@ -654,6 +694,7 @@
     viewHome();
   }
   window.addEventListener("hashchange", route);
+  $("#tb-sfx").onclick = () => { S.sfx = !S.sfx; save(); renderTopbar(); if (S.sfx) sfx("right"); toast(S.sfx ? "🔔 Đã bật âm báo đúng/sai" : "🔕 Đã tắt âm báo đúng/sai"); };
   renderTopbar();
   route();
 })();
