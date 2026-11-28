@@ -21,7 +21,16 @@ Giai đoạn hiện tại: **bản học thử A1** (5 bài đầu) + landing pa
 
 ## Cách học trong app
 
-Mỗi bài có 4 bước: Học từ mới (flashcard có phát âm) → Ngữ pháp (giải thích tiếng Việt) → Luyện tập (sai được làm lại) → Kiểm tra (đạt ≥ 80% mới mở bài sau). Từ đã học tự vào lịch ôn: đúng thì giãn dần 1 → 3 → 7 → 20 ngày…, sai thì quay lại sớm. Phát âm dùng giọng đọc tiếng Đức có sẵn của trình duyệt/điện thoại.
+Mỗi bài có 4 bước: Học từ mới (flashcard có phát âm) → Ngữ pháp (giải thích tiếng Việt) → Luyện tập (sai được làm lại) → Kiểm tra (đạt ≥ 80% mới mở bài sau). Từ đã học tự vào lịch ôn: đúng thì giãn dần 1 → 3 → 7 → 20 ngày…, sai thì quay lại sớm. Phát âm dùng file MP3 có sẵn trong `audio/de/` (giọng Piper “thorsten”, tạo offline), nên nghe được trên mọi máy kể cả máy không cài giọng tiếng Đức. Thiếu file thì app mới dùng giọng đọc của trình duyệt.
+
+## Thêm bài mới thì tạo âm thanh
+
+```bash
+pip install piper-tts   # cần thêm ffmpeg
+curl -LO https://github.com/rhasspy/piper/releases/download/v0.0.2/voice-de-thorsten-low.tar.gz && tar xzf voice-de-thorsten-low.tar.gz
+node tools/audio-texts.js > texts.tsv
+python3 tools/make-audio.py texts.tsv de-thorsten-low.onnx audio/de   # chỉ tạo file còn thiếu
+```
 
 ## Chạy thử
 

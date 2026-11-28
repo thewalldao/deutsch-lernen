@@ -184,4 +184,8 @@ button[disabled] { opacity: .45; cursor: not-allowed; transform: none !important
 .goal span { font-size: .8rem; color: var(--muted); }
 .goal.on { border-color: var(--accent); }
 .danger { color: var(--bad); }
+
+/* Thông báo nhỏ (ví dụ: không phát được âm thanh) */
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translate(-50%, 20px); max-width: min(520px, calc(100% - 32px)); background: var(--text); color: var(--bg); padding: 12px 16px; border-radius: 12px; font-size: .92rem; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
 @media (max-width: 560px) { .goal-opts { grid-template-columns: repeat(2, 1fr); } .stats-row { gap: 8px; } .stat b { font-size: 1.3rem; } }
