@@ -70,28 +70,78 @@
     return m;
   })();
 
-  // ───────────── Phát âm (giọng đọc của trình duyệt) ─────────────
-  let deVoice = null;
+  // ───────────── Phát âm ─────────────
+  // Ưu tiên file MP3 có sẵn trong audio/de/ (tạo bằng tools/make-audio.py) để chạy được trên
+  // mọi máy, kể cả máy không cài giọng tiếng Đức. Thiếu file thì mới dùng giọng đọc của trình duyệt.
+  const cleanSay = (t) => t.replace(/\(.*?\)/g, "").replace(/\s+/g, " ").trim();
+  function audioId(text) { // FNV-1a, phải khớp với tools/audio-texts.js
+    let h = 0x811c9dc5;
+    const s = cleanSay(text);
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }
   const hasTTS = "speechSynthesis" in window;
+  let deVoice = null;
   function pickVoice() {
     if (!hasTTS) return;
     const vs = speechSynthesis.getVoices();
     deVoice = vs.find((v) => /^de(-|_)DE/i.test(v.lang)) || vs.find((v) => /^de/i.test(v.lang)) || null;
   }
-  if (hasTTS) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
-  function say(text, slow) {
-    if (!hasTTS || !text) return;
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.replace(/\(.*?\)/g, ""));
+  if (hasTTS) { pickVoice(); try { speechSynthesis.addEventListener("voiceschanged", pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; } }
+
+  let toastTimer = null;
+  function toast(msg) {
+    let el = document.getElementById("toast");
+    if (!el) { el = document.createElement("div"); el.id = "toast"; el.className = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 4500);
+  }
+
+  const player = new Audio();
+  player.preload = "auto";
+  let sayToken = 0;
+  function stopSay() {
+    sayToken++;
+    try { player.pause(); } catch (e) { /* bỏ qua */ }
+    if (hasTTS) speechSynthesis.cancel();
+  }
+  function synthSay(text, slow, fromUser) {
+    if (!hasTTS) { if (fromUser) toast("🔇 Trình duyệt này không phát được âm thanh. Hãy thử Chrome hoặc Firefox bản mới."); return; }
+    pickVoice();
+    if (!deVoice && fromUser) toast("🔇 Máy bạn chưa có giọng đọc tiếng Đức, âm thanh có thể sai hoặc không có tiếng.");
+    const u = new SpeechSynthesisUtterance(text);
     u.lang = "de-DE";
     if (deVoice) u.voice = deVoice;
     u.rate = slow ? 0.6 : 0.9;
     speechSynthesis.speak(u);
   }
-  const speakBtn = (text, cls = "") => hasTTS ? `<button class="say ${cls}" type="button" data-say="${esc(text)}" aria-label="Nghe phát âm">🔊</button>` : "";
+  // fromUser = người dùng bấm nút. Tự đọc (không bấm) có thể bị trình duyệt chặn: khi đó im lặng, không báo lỗi.
+  function say(text, slow, fromUser) {
+    if (!text) return;
+    const t = cleanSay(text);
+    stopSay();
+    const my = sayToken;
+    player.src = `audio/de/${audioId(t)}.mp3`;
+    player.playbackRate = slow ? 0.7 : 1;
+    try { player.preservesPitch = true; } catch (e) { /* bỏ qua */ }
+    player.onerror = () => { if (my === sayToken) synthSay(t, slow, fromUser); };
+    const p = player.play();
+    if (p && p.catch) p.catch((err) => {
+      if (my !== sayToken) return;
+      if (err && err.name === "NotAllowedError") {
+        if (fromUser) toast("🔇 Trình duyệt đang chặn âm thanh. Hãy cho phép tự phát âm thanh cho trang này (biểu tượng ổ khóa cạnh thanh địa chỉ).");
+        return;
+      }
+      if (err && err.name === "AbortError") return;
+      synthSay(t, slow, fromUser);
+    });
+  }
+  const speakBtn = (text, cls = "") => `<button class="say ${cls}" type="button" data-say="${esc(text)}" aria-label="Nghe phát âm">🔊</button>`;
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-say]");
-    if (t) { e.preventDefault(); say(t.dataset.say, e.shiftKey || t.dataset.slow === "1"); }
+    if (t) { e.preventDefault(); say(t.dataset.say, e.shiftKey || t.dataset.slow === "1", true); }
   });
 
   // ───────────── Mở khóa ─────────────
@@ -239,7 +289,7 @@
         </div>
         <div class="fc-actions">
           ${speakBtn(label(v), "lg")}
-          ${hasTTS ? `<button class="btn btn-ghost btn-sm" data-say="${esc(label(v))}" data-slow="1" type="button">🐢 Đọc chậm</button>` : ""}
+          <button class="btn btn-ghost btn-sm" data-say="${esc(label(v))}" data-slow="1" type="button">🐢 Đọc chậm</button>
         </div>
         <div class="nav-row">
           <button class="btn btn-ghost" id="prev" ${i === 0 ? "disabled" : ""}>← Trước</button>
@@ -296,7 +346,6 @@
     const lb = label(v);
     const exp = `${lb} = ${v.vi}${v.pl ? ` · số nhiều: ${v.pl}` : ""}`;
     if (type === "article" && (!isNoun(v) || v.plOnly)) type = "meaning";
-    if (type === "listen" && !hasTTS) type = "meaning";
     switch (type) {
       case "reverse":
         return choiceQ(`Chọn từ tiếng Đức có nghĩa <b>“${esc(v.vi)}”</b>`, lb, distract(lb, allPool.map(label)), { key, explain: exp, sayAfter: lb });
@@ -583,7 +632,7 @@
   function go(h) { if (location.hash === h) route(); else location.hash = h; }
   function route() {
     stopQuizKeys();
-    if (hasTTS) speechSynthesis.cancel();
+    stopSay();
     const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
     window.scrollTo(0, 0);
     if (parts[0] === "unit" && parts[1]) {
