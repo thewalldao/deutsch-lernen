@@ -20,7 +20,7 @@ window.COURSE = {
         { de: "mein", vi: "của tôi", pos: "đại từ sở hữu", ex: "Das ist mein Buch.", exVi: "Đây là sách của tôi.", note: "ei đọc là “ai”" },
         { de: "Liebe", art: "die", pl: "", vi: "tình yêu", ex: "Liebe ist schön.", exVi: "Tình yêu thật đẹp.", note: "ie đọc là “i” kéo dài" },
         { de: "heute", vi: "hôm nay", pos: "trạng từ", ex: "Heute ist Montag.", exVi: "Hôm nay là thứ Hai.", note: "eu đọc là “oi”" },
-        { de: "ich", vi: "tôi", pos: "đại từ", ex: "Ich lerne Deutsch.", exVi: "Tôi học tiếng Đức.", note: "ch sau i, e đọc nhẹ như “hi” thì thầm" },
+        { de: "ich", vi: "tôi", pos: "đại từ", ex: "Ich lerne Deutsch.", exVi: "Tôi học tiếng Đức.", note: "ch sau i, e là âm gió nhẹ: “ich” đọc gần như “ix”, không phải “ích”" },
         { de: "Buch", art: "das", pl: "die Bücher", vi: "quyển sách", ex: "Das Buch ist neu.", exVi: "Quyển sách còn mới.", note: "ch sau a, o, u đọc như “kh”" },
         { de: "Schule", art: "die", pl: "die Schulen", vi: "trường học", ex: "Die Schule ist groß.", exVi: "Trường học thì lớn.", note: "sch đọc như “s” uốn lưỡi (sh)" },
         { de: "spielen", vi: "chơi", pos: "động từ", ex: "Wir spielen Fußball.", exVi: "Chúng tôi chơi bóng đá.", note: "sp ở đầu từ đọc là “shp”" },
@@ -61,7 +61,7 @@ window.COURSE = {
           <tr><td><b>sch</b></td><td>“sh” (s uốn lưỡi)</td><td data-say="Schule">Schule</td></tr>
           <tr><td><b>sp, st</b> (đầu từ)</td><td>“shp”, “sht”</td><td data-say="spielen">spielen</td></tr>
           <tr><td><b>ch</b> sau a, o, u</td><td>“kh”</td><td data-say="Buch">Buch</td></tr>
-          <tr><td><b>ch</b> sau i, e, ä, ö, ü</td><td>“hi” thì thầm, nhẹ</td><td data-say="ich">ich</td></tr>
+          <tr><td><b>ch</b> sau i, e, ä, ö, ü</td><td>âm gió nhẹ: để miệng như nói “i” rồi thổi hơi qua lưỡi, gần như “x” nhẹ. “ich” ≈ “ix”, không đọc “ích”</td><td data-say="ich">ich</td></tr>
           <tr><td><b>h</b> sau nguyên âm</td><td>câm, kéo dài nguyên âm</td><td data-say="zehn">zehn</td></tr>
         </table>
         <p class="tip">🔊 Bấm vào ví dụ trong bảng để nghe. Hãy đọc to theo, phát âm cần luyện bằng miệng chứ không chỉ bằng mắt.</p>

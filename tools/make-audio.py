@@ -5,11 +5,12 @@ Cần: pip install piper-tts, ffmpeg, và một giọng Piper tiếng Đức, v�
 
 Dùng:
   node tools/audio-texts.js > texts.tsv
-  python3 tools/make-audio.py texts.tsv path/to/de-thorsten-low.onnx audio/de
-Chỉ tạo file còn thiếu, nên chạy lại sau khi thêm bài mới là đủ.
+  python3 tools/make-audio.py texts.tsv path/to/de-thorsten-low.onnx audio/de [--force]
+Chỉ tạo file còn thiếu, nên chạy lại sau khi thêm bài mới là đủ. --force: tạo lại tất cả.
 """
 import subprocess
 import sys
+import unicodedata
 import tempfile
 import wave
 from pathlib import Path
@@ -19,6 +20,17 @@ from piper import PiperVoice
 tsv, model, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 out.mkdir(parents=True, exist_ok=True)
 voice = PiperVoice.load(model)
+
+# espeak trả "ç" (âm ch trong "ich") ở dạng tách rời "c" + dấu móc, mà giọng Piper không có
+# dấu móc rời nên bỏ mất, "ich" thành "ick". Ghép lại thành ký tự liền (NFC) trước khi đọc.
+_phonemize = voice.phonemize
+def _phonemize_nfc(text):
+    return [list(unicodedata.normalize("NFC", "".join(ph))) for ph in _phonemize(text)]
+voice.phonemize = _phonemize_nfc
+
+if "--force" in sys.argv:
+    for f in out.glob("*.mp3"):
+        f.unlink()
 made = 0
 for line in Path(tsv).read_text(encoding="utf-8").splitlines():
     fid, text = line.split("\t", 1)

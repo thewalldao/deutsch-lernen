@@ -177,7 +177,6 @@
       }
     } catch (e) { /* trình duyệt không hỗ trợ: bỏ qua */ }
   }
-  const SFX_DELAY = 450; // đợi tiếng "ting" xong rồi mới đọc câu tiếng Đức
 
   const speakBtn = (text, cls = "") => `<button class="say ${cls}" type="button" data-say="${esc(text)}" aria-label="Nghe phát âm">🔊</button>`;
   document.addEventListener("click", (e) => {
@@ -373,7 +372,6 @@
         U(u.id).vocab = true; addCards(u); save();
         go(`#/unit/${u.id}/grammar`);
       };
-      if (!flipped) setTimeout(() => say(label(v)), 150);
     }
     document.onkeydown = (e) => {
       if (e.target.tagName === "INPUT") return;
@@ -419,7 +417,7 @@
         return { kind: "choice", prompt: `Chọn mạo từ đúng: <b>___ ${esc(v.de)}</b> <span class="muted">(${esc(v.vi)})</span>`, opts, answer: opts.indexOf(v.art), key, explain: `${lb}. Học danh từ luôn kèm mạo từ nhé!`, sayAfter: lb, articles: true };
       }
       case "listen":
-        return choiceQ(`Nghe và chọn từ bạn nghe được`, lb, distract(lb, allPool.map(label)), { key, explain: exp, say: lb });
+        return choiceQ(`Nghe và chọn từ bạn nghe được`, lb, distract(lb, allPool.map(label)), { key, explain: exp, say: lb, autoSay: true });
       case "type":
         return { kind: "type", prompt: `Viết bằng tiếng Đức: <b>“${esc(v.vi)}”</b>${isNoun(v) ? ` <span class="muted small">(kèm der/die/das)</span>` : ""}`, answers: [lb], key, explain: exp, sayAfter: lb };
       default:
@@ -477,7 +475,8 @@
           ${body}
         </div>
         <div class="feedback" id="fb" hidden></div>`;
-      if (q.say) setTimeout(() => say(q.say), 200);
+      // Chỉ tự đọc ở câu hỏi nghe. Còn lại chỉ đọc khi người học bấm 🔊.
+      if (q.say && q.autoSay) setTimeout(() => say(q.say), 200);
 
       if (q.kind === "choice") {
         view.querySelectorAll(".opt").forEach((b) => (b.onclick = () => check(+b.dataset.k)));
@@ -540,7 +539,6 @@
       $("#nextq").focus({ preventScroll: true });
       fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
       sfx(ok ? "right" : "wrong");
-      if (ok && q.sayAfter) { const my = idx; setTimeout(() => { if (my === idx && view.contains(fb)) say(q.sayAfter); }, S.sfx ? SFX_DELAY : 0); }
     }
     function next() { idx++; show(); }
     function finish() { stopQuizKeys(); onFinish({ correct, total: firstTotal, wrongList }); }
